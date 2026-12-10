@@ -1,0 +1,5 @@
+{
+  "name": "context-meter",
+  "owner": { "name": "lpchu49" },
+  "plugins": [{ "name": "context-meter", "source": "./" }]
+}

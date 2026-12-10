@@ -1,0 +1,95 @@
+import { expect, test } from 'claude-code/testing'
+import type { ContextCategory, ContextCategoryId, ContextCategoryKind, SessionContextBreakdown } from 'claude-code'
+
+const BAND = {
+  plugin: 'context-meter',
+  component: 'AbovePrompt',
+  props: {
+    hasSurvey: false,
+    isCollapsed: false,
+    isWorking: false,
+    maxRows: 4,
+    bodyColumns: 100,
+    scroll: { offset: 0, bodyRows: 4 },
+    view: {},
+  },
+} as const
+
+const row = (id: ContextCategoryId, tokens: number, color: string, kind: ContextCategoryKind): ContextCategory =>
+  ({ id, name: id, tokens, color, kind, isDeferred: kind === 'deferred' })
+
+const CATEGORIES = [
+  row('system_prompt', 11800, 'inactive', 'used'),
+  row('system_tools', 15700, 'inactive', 'used'),
+  row('mcp_tools', 25300, 'cyan_FOR_SUBAGENTS_ONLY', 'used'),
+  row('mcp_instructions', 4600, 'cyan_FOR_SUBAGENTS_ONLY', 'used'),
+  row('mcp_tools_deferred', 227400, 'inactive', 'deferred'),
+  row('memory_files', 1600, 'warning', 'used'),
+  row('skills', 9900, 'warning', 'used'),
+  row('messages', 106500, 'purple_FOR_SUBAGENTS_ONLY', 'used'),
+  row('free_space', 191600, 'promptBorder', 'free'),
+  row('autocompact_buffer', 33000, 'inactive', 'buffer'),
+]
+
+test('design B: hairline total and a three-group legend, deferred tools left out', async ($, on) => {
+  on('session.usage', () => ({
+    value: {
+      startedAt: 0,
+      rateLimits: [],
+      context: {
+        tokens: 180000,
+        window: 1000000,
+        percent: 18,
+        breakdown: { totalTokens: 175400, rawMaxTokens: 400000, maxTokens: 400000, percentage: 44, categories: CATEGORIES } as unknown as SessionContextBreakdown,
+      },
+    },
+  }))
+  on('turn.complete', () => ({ text: 'ok' }))
+
+  await $.turn.complete({ answer: 'ok', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /175k \/ 400k \(44%\)/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /Messages 107k/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /Tools and MCP 56k/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /System 13k/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /deferred/ })).toBeFalsy()
+  await ui.unmount()
+})
+
+test('a value saved by an earlier version (no groups) still draws the total', async ($, on) => {
+  on('state.get', () => ({
+    value: { value: { tokens: 130200, max: 400000, percent: 33, slices: [] }, version: 1 },
+  }))
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /130k \/ 400k \(33%\)/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('the desktop draws the bar as an SVG; the terminal keeps the text bar', async ($, on) => {
+  on('state.get', () => ({
+    value: {
+      value: {
+        tokens: 241000, max: 400000, percent: 60,
+        groups: [
+          { label: 'Messages', tokens: 170000, color: 'x' },
+          { label: 'Tools and MCP', tokens: 56000, color: 'x' },
+          { label: 'System', tokens: 15000, color: 'x' },
+        ],
+      },
+      version: 1,
+    },
+  }))
+
+  const desk = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const svg = await desk.find({ type: 'Svg' })
+  expect(svg).toBeTruthy()
+  expect(await desk.find({ type: 'Text', text: /241k \/ 400k \(60%\)/ })).toBeTruthy()
+  await desk.unmount()
+
+  const term = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await term.find({ type: 'Svg' })).toBeFalsy()
+  expect(await term.find({ type: 'Text', text: /━/ })).toBeTruthy()
+  await term.unmount()
+})
