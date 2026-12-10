@@ -93,7 +93,8 @@ export const register: Register = on => {
     return result
   })
 
-  on('session.compact', async ($, e, next) => {
+  /** session.compact returns before the summary replaces the transcript; its rows mark that. */
+  on('session.append', { door: 'compaction' }, async ($, e, next) => {
     const result = await next(e)
     await refresh($)
     return result

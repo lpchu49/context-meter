@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import type { ContextCategory, ContextCategoryId, ContextCategoryKind, SessionContextBreakdown } from 'claude-code'
+import type { ContextCategory, ContextCategoryId, ContextCategoryKind, SessionContextBreakdown, SessionAppendInput } from 'claude-code'
 
 const BAND = {
   plugin: 'context-meter',
@@ -92,4 +92,26 @@ test('the desktop draws the bar as an SVG; the terminal keeps the text bar', asy
   expect(await term.find({ type: 'Svg' })).toBeFalsy()
   expect(await term.find({ type: 'Text', text: /━/ })).toBeTruthy()
   await term.unmount()
+})
+
+test('the bar drops to the compacted total once the compaction row lands', async ($, on) => {
+  on('session.usage', () => ({
+    value: {
+      startedAt: 0,
+      rateLimits: [],
+      context: {
+        tokens: 44643,
+        window: 1000000,
+        percent: 4,
+        breakdown: { totalTokens: 44643, rawMaxTokens: 400000, maxTokens: 400000, percentage: 11, categories: CATEGORIES } as unknown as SessionContextBreakdown,
+      },
+    },
+  }))
+  const message = { type: 'system', name: 'compact_boundary', content: [] } as const
+
+  await $.session.append({ message, door: 'compaction', origin: { kind: 'engine' }, uuid: 'u1' } as unknown as SessionAppendInput)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /45k \/ 400k \(11%\)/ })).toBeTruthy()
+  await ui.unmount()
 })
