@@ -1,6 +1,14 @@
 # context-meter
 
-A Claude Code mod that shows context usage above the prompt, so you can run `/compact` yourself before autocompact kicks in.
+**For the Claude desktop app (Code tab).** A mod that keeps context usage on screen above the chat box, so you can run `/compact` yourself before autocompact kicks in.
+
+## Why
+
+- **The desktop app has no always-on context display.** To see how full the context window is mid-conversation, you have to type `/context`.
+- **Autocompaction can arrive without warning,** in the middle of an important task, and summarize away details you still needed.
+- **This mod shows the number all the time,** so you can compact at a moment you choose.
+
+## What it shows
 
 ![Illustration of the context bar: 175k / 400k (44%), with Messages, Tools and MCP, and System in the legend](assets/illustration.svg)
 
@@ -9,6 +17,7 @@ A Claude Code mod that shows context usage above the prompt, so you can run `/co
 - Total against the autocompact window, e.g. `175k / 400k (44%)`, matching `/context`
 - Colored bar and legend: Messages, Tools and MCP, System
 - Local estimate only, no API calls; updates after each turn and after compaction
+- Tried in the desktop app only; the terminal (as a text bar) and VS Code are supported in code but untested
 
 ## Install
 
