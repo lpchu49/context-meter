@@ -48,24 +48,33 @@ async function refresh($: EngineInterface) {
 /** Tokens as /context writes them: 189.2K, 400K. */
 export const fmt = (n: number) => `${(n / 1000).toFixed(1).replace(/\.0$/, '')}K`
 
-const BAR_W = 460
 const BAR_H = 8
-const GAP = 1.5
 
-/** Segments with a small gap and soft corners, inside a fully rounded bar over its track. */
+/**
+ * The bar's middle: it stretches to any width (preserveAspectRatio none), so it has square ends
+ * (capSvg draws the round ones) and gaps of 2 units of 1000, about 1.5px at typical widths.
+ */
 export function barSvg(groups: Group[], max: number): string {
+  const W = 1000
+  const GAP = 2
   let x = 0
-  const pills = groups.map(g => {
-    const w = Math.max(3, (g.tokens / max) * BAR_W - GAP)
-    const pill = `<rect x="${x.toFixed(1)}" width="${w.toFixed(1)}" height="${BAR_H}" rx="2" fill="${g.color}"/>`
-    x += w + GAP
-    return pill
+  const rects = groups.map(g => {
+    const w = Math.max(GAP + 2, (g.tokens / max) * W)
+    const rect = `<rect x="${x.toFixed(1)}" width="${(w - GAP).toFixed(1)}" height="${BAR_H}" fill="${g.color}"/>`
+    x += w
+    return rect
   })
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${BAR_W}" height="${BAR_H}" viewBox="0 0 ${BAR_W} ${BAR_H}">` +
-    `<clipPath id="r"><rect width="${BAR_W}" height="${BAR_H}" rx="${BAR_H / 2}"/></clipPath>` +
-    `<g clip-path="url(#r)"><rect width="${BAR_W}" height="${BAR_H}" fill="${TRACK}"/>${pills.join('')}</g></svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="${BAR_H}" viewBox="0 0 ${W} ${BAR_H}" preserveAspectRatio="none">` +
+    `<rect width="${W}" height="${BAR_H}" fill="${TRACK}"/>${rects.join('')}</svg>`
   )
+}
+
+/** A round end of the bar, fixed in size, in the color of what it caps. */
+export function capSvg(color: string, side: 'left' | 'right'): string {
+  const r = BAR_H / 2
+  const d = side === 'left' ? `M${r} 0A${r} ${r} 0 0 0 ${r} ${BAR_H}Z` : `M0 0A${r} ${r} 0 0 1 0 ${BAR_H}Z`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${r}" height="${BAR_H}" viewBox="0 0 ${r} ${BAR_H}"><path d="${d}" fill="${color}"/></svg>`
 }
 
 /** A chevron pointing right, or down when open. */
@@ -111,9 +120,15 @@ export const register: Register = on => {
       const isOpen = await read($, open)
       return (
         <Button key="context-meter" plain onPress={() => update($, open, v => !v)}>
-          <Box flexDirection="column" rowGap="sm" borderStyle="round" borderColor={TRACK} paddingX="md" paddingY="sm">
+          <Box flexDirection="column" rowGap="sm" width="100%">
             <Box flexDirection="row" alignItems="center" columnGap="sm">
-              <Svg source={barSvg(groups, f.max)} alt={`Context ${total}`} width={BAR_W} height={BAR_H} />
+              <Box flexDirection="row" flexGrow={1} flexShrink={1} minWidth={0} columnGap={0}>
+                <Svg source={capSvg(groups[0]?.color ?? TRACK, 'left')} alt="" width={BAR_H / 2} height={BAR_H} />
+                <Box flexGrow={1} minWidth={0}>
+                  <Svg source={barSvg(groups, f.max)} alt={`Context ${total}`} height={BAR_H} />
+                </Box>
+                <Svg source={capSvg(TRACK, 'right')} alt="" width={BAR_H / 2} height={BAR_H} />
+              </Box>
               <Text size="footnote" tabular dimColor>
                 {total}
               </Text>

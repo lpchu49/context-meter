@@ -1,4 +1,5 @@
 import { expect, test } from 'claude-code/testing'
+import { barSvg, capSvg } from './register'
 import type { ContextCategory, ContextCategoryId, ContextCategoryKind, SessionContextBreakdown, SessionAppendInput } from 'claude-code'
 
 const BAND = {
@@ -122,4 +123,16 @@ test('the bar drops to the compacted total once the compaction row lands', async
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: /44\.6K \/ 400K \(11%\)/ })).toBeTruthy()
   await ui.unmount()
+})
+
+test('the bar stretches: the middle scales freely, caps are fixed', () => {
+  const groups = [
+    { label: 'Messages', tokens: 100000, color: '#4D8AE6' },
+    { label: 'MCP', tokens: 20000, color: '#D76E38' },
+  ]
+  const svg = barSvg(groups, 400000)
+  expect(svg).toContain('preserveAspectRatio="none"')
+  expect(svg).toContain('width="248.0"')
+  expect(svg).toContain('x="250.0"')
+  expect(capSvg('#4D8AE6', 'left')).toContain('fill="#4D8AE6"')
 })
