@@ -4,7 +4,6 @@ import type { Register, EngineInterface, ContextCategory } from 'claude-code'
 import type { Fill, Group } from '../types'
 
 const fill = atom({ plugin: 'context-meter', key: 'fill' } as const, null)
-const open = atom({ plugin: 'context-meter', key: 'open' } as const, false)
 
 /** The /context card's segments, in its order and colors; unknown used rows count as Other. */
 const SEGMENTS = [
@@ -73,11 +72,6 @@ const ICON =
   '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#8C8C8C" stroke-width="1.4">' +
   '<circle cx="8" cy="8" r="6.3"/><path d="M8 4.2V8h3.8"/></svg>'
 
-/** A chevron pointing right, or down when open. */
-const chevron = (isOpen: boolean) =>
-  '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">' +
-  `<path d="${isOpen ? 'M3 4.5l3 3 3-3' : 'M4.5 3l3 3-3 3'}"/></svg>`
-
 /** Bar cells per group for the terminal (at least one each) and the cells left over. */
 export function cells(groups: Group[], max: number, width = 30): { counts: number[]; rest: number } {
   const counts = groups.map(g => Math.max(1, Math.round((g.tokens / max) * width)))
@@ -112,36 +106,28 @@ export const register: Register = on => {
     const total = `${fmt(f.tokens)} / ${fmt(f.max)} (${f.percent}%)`
 
     if (e.surface !== 'terminal') {
-      const { Box, Text, Svg, Button } = $.ui.resolve(e)
-      const isOpen = await read($, open)
+      const { Box, Text, Svg } = $.ui.resolve(e)
       return (
-        <Button key="context-meter" plain onPress={() => update($, open, v => !v)}>
-          <Box flexDirection="column" rowGap="sm" borderStyle="round" borderColor={TRACK} paddingX="md" paddingY="sm">
-            <Box flexDirection="row" alignItems="center" columnGap="sm">
-              <Svg source={ICON} alt="" width={16} height={16} />
-              <Text>Context window</Text>
-              <Box flexGrow={1} />
-              <Text tabular dimColor>
-                {total}
-              </Text>
-              <Svg source={chevron(isOpen)} alt={isOpen ? 'Hide breakdown' : 'Show breakdown'} width={12} height={12} />
-            </Box>
-            <Svg source={barSvg(groups, f.max)} alt={`Context ${total}`} width={BAR_W} height={BAR_H} />
-            {isOpen ? (
-              <Box flexDirection="row" flexWrap="wrap" columnGap="md">
-                {groups.map(g => (
-                  <Text size="caption">
-                    <Text color={g.color}>●</Text>
-                    <Text dimColor>
-                      {' '}
-                      {g.label} {fmt(g.tokens)}
-                    </Text>
-                  </Text>
-                ))}
-              </Box>
-            ) : null}
+        <Box flexDirection="column" rowGap="sm" borderStyle="round" borderColor={TRACK} paddingX="md" paddingY="sm">
+          <Box flexDirection="row" alignItems="center" columnGap="sm">
+            <Svg source={ICON} alt="" width={16} height={16} />
+            <Text tabular dimColor>
+              {total}
+            </Text>
           </Box>
-        </Button>
+          <Svg source={barSvg(groups, f.max)} alt={`Context ${total}`} width={BAR_W} height={BAR_H} />
+          <Box flexDirection="row" flexWrap="wrap" columnGap="md">
+            {groups.map(g => (
+              <Text size="caption">
+                <Text color={g.color}>●</Text>
+                <Text dimColor>
+                  {' '}
+                  {g.label} {fmt(g.tokens)}
+                </Text>
+              </Text>
+            ))}
+          </Box>
+        </Box>
       )
     }
 

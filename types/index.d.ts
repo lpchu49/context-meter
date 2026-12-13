@@ -3,6 +3,6 @@ export type Fill = { tokens: number; max: number; percent: number; groups?: Grou
 
 declare module 'claude-code' {
   interface PluginState {
-    'context-meter': { fill: Fill | null; open: boolean }
+    'context-meter': { fill: Fill | null }
   }
 }
