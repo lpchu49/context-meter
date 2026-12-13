@@ -10,12 +10,12 @@
 
 ## What it shows
 
-![Illustration of the context card: 189.2K / 400K (47%), with its legend](assets/illustration.svg)
+![Illustration of the context card: bar with 197.8K / 400K (49%) at its end and a one-line legend](assets/illustration.svg)
 
 *Illustration drawn with the mod's colors and sizes; in the app the text uses the app's own font and colors.*
 
-- Styled after the desktop `/context` card: total against the autocompact window, e.g. `189.2K / 400K (47%)`, and a segmented bar in its colors
-- A legend under the bar: Messages, MCP tools, System tools, System prompt, Other, Autocompact buffer
+- Styled after the desktop `/context` card: a segmented bar in its colors with the total at its end, e.g. `197.8K / 400K (49%)`, against the autocompact window
+- A one-line legend: Messages, MCP (tools), Tools (built-in), System (prompt), Other, Buffer (autocompact)
 - Local estimate only, no API calls; updates after each turn and after compaction
 - Tried in the desktop app only; the terminal (as a text bar) and VS Code are supported in code but untested
 

@@ -8,12 +8,12 @@ const fill = atom({ plugin: 'context-meter', key: 'fill' } as const, null)
 /** The /context card's segments, in its order and colors; unknown used rows count as Other. */
 const SEGMENTS = [
   { label: 'Messages', color: '#4D8AE6', ids: ['messages'] },
-  { label: 'MCP tools', color: '#D76E38', ids: ['mcp_tools'] },
-  { label: 'System tools', color: '#4BA58A', ids: ['system_tools'] },
-  { label: 'System prompt', color: '#C89132', ids: ['system_prompt'] },
+  { label: 'MCP', color: '#D76E38', ids: ['mcp_tools'] },
+  { label: 'Tools', color: '#4BA58A', ids: ['system_tools'] },
+  { label: 'System', color: '#C89132', ids: ['system_prompt'] },
   { label: 'Other', color: '#959595', ids: [] as string[] },
 ]
-const BUFFER = { label: 'Autocompact buffer', color: '#5E5E5E' }
+const BUFFER = { label: 'Buffer', color: '#5E5E5E' }
 const TRACK = '#8080802E'
 
 /** Sums /context's rows into its segments: used rows by id, then the autocompact buffer. */
@@ -67,11 +67,6 @@ export function barSvg(groups: Group[], max: number): string {
   )
 }
 
-/** The /context card's pie glyph. */
-const ICON =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#8C8C8C" stroke-width="1.4">' +
-  '<circle cx="8" cy="8" r="6.3"/><path d="M8 4.2V8h3.8"/></svg>'
-
 /** Bar cells per group for the terminal (at least one each) and the cells left over. */
 export function cells(groups: Group[], max: number, width = 30): { counts: number[]; rest: number } {
   const counts = groups.map(g => Math.max(1, Math.round((g.tokens / max) * width)))
@@ -110,13 +105,12 @@ export const register: Register = on => {
       return (
         <Box flexDirection="column" rowGap="sm" borderStyle="round" borderColor={TRACK} paddingX="md" paddingY="sm">
           <Box flexDirection="row" alignItems="center" columnGap="sm">
-            <Svg source={ICON} alt="" width={16} height={16} />
-            <Text tabular dimColor>
+            <Svg source={barSvg(groups, f.max)} alt={`Context ${total}`} width={BAR_W} height={BAR_H} />
+            <Text size="footnote" tabular dimColor>
               {total}
             </Text>
           </Box>
-          <Svg source={barSvg(groups, f.max)} alt={`Context ${total}`} width={BAR_W} height={BAR_H} />
-          <Box flexDirection="row" flexWrap="wrap" columnGap="md">
+          <Box flexDirection="row" columnGap="sm">
             {groups.map(g => (
               <Text size="caption">
                 <Text color={g.color}>●</Text>
