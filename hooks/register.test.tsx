@@ -31,7 +31,7 @@ const CATEGORIES = [
   row('autocompact_buffer', 33000, 'inactive', 'buffer'),
 ]
 
-test('desktop card: total, bar and legend in one view, no label, toggle or icon', async ($, on) => {
+test('desktop card: one line by default; pressing it shows the legend', async ($, on) => {
   on('session.usage', () => ({
     value: {
       startedAt: 0,
@@ -50,9 +50,11 @@ test('desktop card: total, bar and legend in one view, no label, toggle or icon'
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: /Context window/ })).toBeFalsy()
-  expect(await ui.find({ type: 'Button' })).toBeFalsy()
   expect(await ui.find({ type: 'Text', text: /175\.4K \/ 400K \(44%\)/ })).toBeTruthy()
-  expect(await ui.findAll({ type: 'Svg' })).toHaveLength(1)
+  expect(await ui.find({ type: 'Svg' })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /Messages/ })).toBeFalsy()
+
+  await ui.press({ key: 'context-meter' })
   expect(await ui.find({ type: 'Text', text: /Messages 106\.5K/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /MCP 25\.3K/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /Tools 15\.7K/ })).toBeTruthy()
