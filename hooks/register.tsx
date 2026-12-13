@@ -4,30 +4,31 @@ import type { Register, EngineInterface, ContextCategory } from 'claude-code'
 import type { Fill, Group } from '../types'
 
 const fill = atom({ plugin: 'context-meter', key: 'fill' } as const, null)
+const open = atom({ plugin: 'context-meter', key: 'open' } as const, false)
 
-const BAR_CELLS = 30
-
-/** Each group: its label, the category whose /context color it takes, and its members. */
-const GROUPS = [
-  { label: 'Messages', colorOf: 'messages', ids: ['messages'] },
-  {
-    label: 'Tools and MCP',
-    colorOf: 'mcp_tools',
-    ids: ['system_tools', 'mcp_tools', 'mcp_instructions', 'skills', 'custom_agents'],
-  },
-  { label: 'System', colorOf: 'system_prompt', ids: ['system_prompt', 'memory_files'] },
+/** The /context card's segments, in its order and colors; unknown used rows count as Other. */
+const SEGMENTS = [
+  { label: 'Messages', color: '#4D8AE6', ids: ['messages'] },
+  { label: 'MCP tools', color: '#D76E38', ids: ['mcp_tools'] },
+  { label: 'System tools', color: '#4BA58A', ids: ['system_tools'] },
+  { label: 'System prompt', color: '#C89132', ids: ['system_prompt'] },
+  { label: 'Other', color: '#959595', ids: [] as string[] },
 ]
+const BUFFER = { label: 'Autocompact buffer', color: '#5E5E5E' }
+const TRACK = '#8080802E'
 
-/** Sums /context's in-context rows into the three groups; unknown rows count as System. */
+/** Sums /context's rows into its segments: used rows by id, then the autocompact buffer. */
 export function toGroups(categories: ContextCategory[]): Group[] {
   const used = categories.filter(c => c.kind === 'used')
-  const groupOf = (c: ContextCategory) =>
-    GROUPS.find(g => c.id && g.ids.includes(c.id)) ?? GROUPS[2]
-  return GROUPS.map(g => {
-    const members = used.filter(c => groupOf(c) === g)
-    const color = (members.find(c => c.id === g.colorOf) ?? members[0])?.color ?? 'inactive'
-    return { label: g.label, tokens: members.reduce((n, c) => n + c.tokens, 0), color }
-  }).filter(g => g.tokens > 0)
+  const segmentOf = (c: ContextCategory) =>
+    SEGMENTS.find(s => c.id && s.ids.includes(c.id)) ?? SEGMENTS[4]
+  const groups = SEGMENTS.map(s => ({
+    label: s.label,
+    color: s.color,
+    tokens: used.filter(c => segmentOf(c) === s).reduce((n, c) => n + c.tokens, 0),
+  }))
+  const buffer = categories.filter(c => c.kind === 'buffer').reduce((n, c) => n + c.tokens, 0)
+  return [...groups, { ...BUFFER, tokens: buffer }].filter(g => g.tokens > 0)
 }
 
 /** Reads usage the way /context measures it (local estimate, no API call). */
@@ -44,40 +45,44 @@ async function refresh($: EngineInterface) {
   await update($, fill, () => next)
 }
 
-/** Bar cells per group (at least one each) and the cells left for free space. */
-export function cells(groups: Group[], max: number): { counts: number[]; rest: number } {
-  const counts = groups.map(g => Math.max(1, Math.round((g.tokens / max) * BAR_CELLS)))
-  const rest = Math.max(0, BAR_CELLS - counts.reduce((a, b) => a + b, 0))
-  return { counts, rest }
-}
+/** Tokens as /context writes them: 189.2K, 400K. */
+export const fmt = (n: number) => `${(n / 1000).toFixed(1).replace(/\.0$/, '')}K`
 
-const k = (n: number) => `${Math.round(n / 1000)}k`
+const BAR_W = 460
+const BAR_H = 8
+const GAP = 1.5
 
-/** Fixed hues for the graphical bar, legible in light and dark mode. */
-const HEX: Record<string, string> = {
-  Messages: '#7F77DD',
-  'Tools and MCP': '#1D9E75',
-  System: '#888780',
-}
-const hex = (g: Group) => HEX[g.label] ?? '#888780'
-
-const BAR_W = 280
-const BAR_H = 6
-
-/** A rounded bar, one segment per group over a faint track, as an SVG string. */
+/** Segments with a small gap and soft corners, inside a fully rounded bar over its track. */
 export function barSvg(groups: Group[], max: number): string {
   let x = 0
-  const segments = groups.map(g => {
-    const w = Math.max(2, (g.tokens / max) * BAR_W)
-    const rect = `<rect x="${x.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${BAR_H}" fill="${hex(g)}"/>`
-    x += w
-    return rect
+  const pills = groups.map(g => {
+    const w = Math.max(3, (g.tokens / max) * BAR_W - GAP)
+    const pill = `<rect x="${x.toFixed(1)}" width="${w.toFixed(1)}" height="${BAR_H}" rx="2" fill="${g.color}"/>`
+    x += w + GAP
+    return pill
   })
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${BAR_W}" height="${BAR_H}" viewBox="0 0 ${BAR_W} ${BAR_H}">` +
     `<clipPath id="r"><rect width="${BAR_W}" height="${BAR_H}" rx="${BAR_H / 2}"/></clipPath>` +
-    `<g clip-path="url(#r)"><rect width="${BAR_W}" height="${BAR_H}" fill="#88878033"/>${segments.join('')}</g></svg>`
+    `<g clip-path="url(#r)"><rect width="${BAR_W}" height="${BAR_H}" fill="${TRACK}"/>${pills.join('')}</g></svg>`
   )
+}
+
+/** The /context card's pie glyph. */
+const ICON =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#8C8C8C" stroke-width="1.4">' +
+  '<circle cx="8" cy="8" r="6.3"/><path d="M8 4.2V8h3.8"/></svg>'
+
+/** A chevron pointing right, or down when open. */
+const chevron = (isOpen: boolean) =>
+  '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">' +
+  `<path d="${isOpen ? 'M3 4.5l3 3 3-3' : 'M4.5 3l3 3-3 3'}"/></svg>`
+
+/** Bar cells per group for the terminal (at least one each) and the cells left over. */
+export function cells(groups: Group[], max: number, width = 30): { counts: number[]; rest: number } {
+  const counts = groups.map(g => Math.max(1, Math.round((g.tokens / max) * width)))
+  const rest = Math.max(0, width - counts.reduce((a, b) => a + b, 0))
+  return { counts, rest }
 }
 
 export const register: Register = on => {
@@ -104,36 +109,44 @@ export const register: Register = on => {
     const f = await read($, fill)
     if (e.props.hasSurvey || f === null) return next(e)
     const groups = f.groups ?? []
-    const total = `${k(f.tokens)} / ${k(f.max)} (${f.percent}%)`
+    const total = `${fmt(f.tokens)} / ${fmt(f.max)} (${f.percent}%)`
 
     if (e.surface !== 'terminal') {
-      const { Box, Text, Svg } = $.ui.resolve(e)
+      const { Box, Text, Svg, Button } = $.ui.resolve(e)
+      const isOpen = await read($, open)
       return (
-        <Box flexDirection="column" rowGap="xs">
-          <Box flexDirection="row" alignItems="center" columnGap="sm">
-            <Svg source={barSvg(groups, f.max)} alt={`Context ${total}`} width={BAR_W} height={BAR_H} />
-            <Text size="footnote" tabular dimColor>
-              {total}
-            </Text>
-          </Box>
-          <Box flexDirection="row" columnGap="md">
-            {groups.map(g => (
-              <Text size="caption">
-                <Text color={hex(g)}>●</Text>
-                <Text dimColor>
-                  {' '}
-                  {g.label} {k(g.tokens)}
-                </Text>
+        <Button key="context-meter" plain onPress={() => update($, open, v => !v)}>
+          <Box flexDirection="column" rowGap="sm" borderStyle="round" borderColor={TRACK} paddingX="md" paddingY="sm">
+            <Box flexDirection="row" alignItems="center" columnGap="sm">
+              <Svg source={ICON} alt="" width={16} height={16} />
+              <Text>Context window</Text>
+              <Box flexGrow={1} />
+              <Text tabular dimColor>
+                {total}
               </Text>
-            ))}
+              <Svg source={chevron(isOpen)} alt={isOpen ? 'Hide breakdown' : 'Show breakdown'} width={12} height={12} />
+            </Box>
+            <Svg source={barSvg(groups, f.max)} alt={`Context ${total}`} width={BAR_W} height={BAR_H} />
+            {isOpen ? (
+              <Box flexDirection="row" flexWrap="wrap" columnGap="md">
+                {groups.map(g => (
+                  <Text size="caption">
+                    <Text color={g.color}>●</Text>
+                    <Text dimColor>
+                      {' '}
+                      {g.label} {fmt(g.tokens)}
+                    </Text>
+                  </Text>
+                ))}
+              </Box>
+            ) : null}
           </Box>
-        </Box>
+        </Button>
       )
     }
 
     const { Box, Text } = $.ui.resolve(e)
     const { counts, rest } = cells(groups, f.max)
-
     return (
       <Box flexDirection="column">
         <Text>
@@ -152,7 +165,7 @@ export const register: Register = on => {
               <Text color={g.color}>●</Text>
               <Text dimColor>
                 {' '}
-                {g.label} {k(g.tokens)}
+                {g.label} {fmt(g.tokens)}
                 {'   '}
               </Text>
             </Text>

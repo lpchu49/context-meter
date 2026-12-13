@@ -31,7 +31,7 @@ const CATEGORIES = [
   row('autocompact_buffer', 33000, 'inactive', 'buffer'),
 ]
 
-test('design B: hairline total and a three-group legend, deferred tools left out', async ($, on) => {
+test('desktop card: header, total, bar; the breakdown opens on press', async ($, on) => {
   on('session.usage', () => ({
     value: {
       startedAt: 0,
@@ -49,11 +49,19 @@ test('design B: hairline total and a three-group legend, deferred tools left out
   await $.turn.complete({ answer: 'ok', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect(await ui.find({ type: 'Text', text: /175k \/ 400k \(44%\)/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /Messages 107k/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /Tools and MCP 56k/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /System 13k/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /deferred/ })).toBeFalsy()
+  expect(await ui.find({ type: 'Text', text: /Context window/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /175\.4K \/ 400K \(44%\)/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Svg' })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /Messages/ })).toBeFalsy()
+
+  await ui.press({ key: 'context-meter' })
+  expect(await ui.find({ type: 'Text', text: /Messages 106\.5K/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /MCP tools 25\.3K/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /System tools 15\.7K/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /System prompt 11\.8K/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /Other 16\.1K/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /Autocompact buffer 33K/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /deferred/i })).toBeFalsy()
   await ui.unmount()
 })
 
@@ -63,7 +71,7 @@ test('a value saved by an earlier version (no groups) still draws the total', as
   }))
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect(await ui.find({ type: 'Text', text: /130k \/ 400k \(33%\)/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /130\.2K \/ 400K \(33%\)/ })).toBeTruthy()
   await ui.unmount()
 })
 
@@ -85,7 +93,7 @@ test('the desktop draws the bar as an SVG; the terminal keeps the text bar', asy
   const desk = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const svg = await desk.find({ type: 'Svg' })
   expect(svg).toBeTruthy()
-  expect(await desk.find({ type: 'Text', text: /241k \/ 400k \(60%\)/ })).toBeTruthy()
+  expect(await desk.find({ type: 'Text', text: /241K \/ 400K \(60%\)/ })).toBeTruthy()
   await desk.unmount()
 
   const term = await $.ui.mount({ ...BAND, surface: 'terminal' })
@@ -112,6 +120,6 @@ test('the bar drops to the compacted total once the compaction row lands', async
   await $.session.append({ message, door: 'compaction', origin: { kind: 'engine' }, uuid: 'u1' } as unknown as SessionAppendInput)
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect(await ui.find({ type: 'Text', text: /45k \/ 400k \(11%\)/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /44\.6K \/ 400K \(11%\)/ })).toBeTruthy()
   await ui.unmount()
 })
