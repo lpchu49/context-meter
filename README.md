@@ -10,7 +10,7 @@
 
 ## What it shows
 
-![Illustration of the context card: Context window 189.2K / 400K (47%), with its legend](assets/illustration.svg)
+![Illustration of the context card: 189.2K / 400K (47%), with its legend](assets/illustration.svg)
 
 *Illustration drawn with the mod's colors and sizes; in the app the text uses the app's own font and colors.*
 
