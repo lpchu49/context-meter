@@ -68,6 +68,17 @@ export function barSvg(groups: Group[], max: number): string {
   )
 }
 
+/** A small ring drawn clockwise from the top to the percentage. */
+export function ringSvg(percent: number): string {
+  const C = 2 * Math.PI * 6
+  const filled = (Math.min(100, Math.max(0, percent)) / 100) * C
+  return (
+    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="2">' +
+    `<circle cx="8" cy="8" r="6" stroke="${TRACK}"/>` +
+    `<path d="M8 2a6 6 0 1 1 0 12a6 6 0 1 1 0-12" stroke="#9C9C9C" stroke-linecap="round" stroke-dasharray="${filled.toFixed(2)} ${C.toFixed(2)}"/></svg>`
+  )
+}
+
 /** A chevron pointing right, or down when open. */
 const chevron = (isOpen: boolean) =>
   '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">' +
@@ -112,6 +123,7 @@ export const register: Register = on => {
       return (
         <Box flexDirection="column" rowGap="sm" width="100%">
           <Box flexDirection="row" alignItems="center" columnGap="sm">
+            <Svg source={ringSvg(f.percent)} alt="" width={16} height={16} />
             <Svg source={barSvg(groups, f.max)} alt={`Context ${total}`} width={BAR_W} height={BAR_H} />
             <Box flexGrow={1} />
             <Button key="context-meter" plain onPress={() => update($, open, v => !v)}>

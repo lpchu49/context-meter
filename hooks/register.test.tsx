@@ -1,4 +1,5 @@
 import { expect, test } from 'claude-code/testing'
+import { ringSvg } from './register'
 import type { ContextCategory, ContextCategoryId, ContextCategoryKind, SessionContextBreakdown, SessionAppendInput } from 'claude-code'
 
 const BAND = {
@@ -124,3 +125,9 @@ test('the bar drops to the compacted total once the compaction row lands', async
   await ui.unmount()
 })
 
+test('the ring fills to the percentage', () => {
+  const C = 2 * Math.PI * 6
+  expect(ringSvg(64)).toContain(`stroke-dasharray="${(0.64 * C).toFixed(2)} ${C.toFixed(2)}"`)
+  expect(ringSvg(0)).toContain(`stroke-dasharray="0.00 ${C.toFixed(2)}"`)
+  expect(ringSvg(140)).toContain(`stroke-dasharray="${C.toFixed(2)} ${C.toFixed(2)}"`)
+})
