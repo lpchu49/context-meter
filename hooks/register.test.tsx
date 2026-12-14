@@ -178,3 +178,33 @@ test('collapsed: each segment has a hover card and a brighter copy shown over it
   expect(nodes.some(n => n.props?.display === 'none' && JSON.stringify(n).includes('● Messages'))).toBe(false)
   await ui.unmount()
 })
+
+test('mobile: bar scales to the band, legend always shown and wrapping', async ($, on) => {
+  on('state.get', { key: 'fill' }, () => ({
+    value: {
+      value: {
+        tokens: 139500, max: 400000, percent: 35,
+        groups: [
+          { label: 'Messages', tokens: 106500, color: '#4D8AE6' },
+          { label: 'Buffer', tokens: 33000, color: '#5E5E5E' },
+        ],
+      },
+      version: 1,
+    },
+  }))
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'mobile' })
+  expect(await ui.find({ type: 'Text', text: /139\.5K \/ 400K \(35%\)/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /Messages 106\.5K/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /Buffer 33K/ })).toBeTruthy()
+
+  const bar = (await ui.findAll({ type: 'Svg' })).find(s => String(s.props.alt).startsWith('Context'))
+  expect(bar).toBeTruthy()
+  expect(bar?.props.width).toBeUndefined()
+  expect(bar?.props.height).toBeUndefined()
+  expect(bar?.props.isInteractive).toBeFalsy()
+
+  const boxes = await ui.findAll({ type: 'Box' })
+  expect(boxes.some(b => b.props.flexWrap === 'wrap')).toBe(true)
+  await ui.unmount()
+})

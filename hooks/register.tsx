@@ -149,6 +149,32 @@ export const register: Register = on => {
     const groups = f.groups ?? []
     const total = `${fmt(f.tokens)} / ${fmt(f.max)} (${f.percent}%)`
 
+    if (e.surface === 'mobile') {
+      const { Box, Text, Svg } = $.ui.resolve(e)
+      return (
+        <Box flexDirection="column" rowGap="sm" width="100%">
+          <Box flexDirection="row" alignItems="center" columnGap="sm">
+            <Svg source={ringSvg(f.percent)} alt="" width={16} height={16} />
+            <Text size="footnote" tabular dimColor>
+              {total}
+            </Text>
+          </Box>
+          <Svg source={barSvg(groups, f.max)} alt={`Context ${total}`} />
+          <Box flexDirection="row" flexWrap="wrap" columnGap="sm">
+            {groups.map(g => (
+              <Text size="caption">
+                <Text color={g.color}>●</Text>
+                <Text dimColor>
+                  {' '}
+                  {g.label} {fmt(g.tokens)}
+                </Text>
+              </Text>
+            ))}
+          </Box>
+        </Box>
+      )
+    }
+
     if (e.surface !== 'terminal') {
       const { Box, Text, Svg, Button } = $.ui.resolve(e)
       const isOpen = await read($, open)
