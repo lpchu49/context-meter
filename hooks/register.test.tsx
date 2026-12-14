@@ -53,9 +53,10 @@ test('desktop card: one line by default; pressing it shows the legend', async ($
   expect(await ui.find({ type: 'Text', text: /Context window/ })).toBeFalsy()
   expect(await ui.find({ type: 'Text', text: /175\.4K \/ 400K \(44%\)/ })).toBeTruthy()
   expect(await ui.find({ type: 'Svg' })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /Messages/ })).toBeFalsy()
+  expect((await ui.findAll({ type: 'Box' })).some(b => b.props.display === 'none')).toBe(true)
 
   await ui.press({ key: 'context-meter' })
+  expect((await ui.findAll({ type: 'Box' })).some(b => b.props.display === 'none')).toBe(false)
   expect(await ui.find({ type: 'Text', text: /Messages 106\.5K/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /MCP 25\.3K/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /Tools 15\.7K/ })).toBeTruthy()
@@ -132,8 +133,8 @@ test('the ring fills to the percentage', () => {
   expect(ringSvg(140)).toContain(`stroke-dasharray="${C.toFixed(2)} ${C.toFixed(2)}"`)
 })
 
-test('collapsed: each bar segment carries a hover tooltip, in an interactive Svg', async ($, on) => {
-  on('state.get', () => ({
+test('collapsed: hovering the bar reveals the legend and lights the segment', async ($, on) => {
+  on('state.get', { key: 'fill' }, () => ({
     value: {
       value: {
         tokens: 139500, max: 400000, percent: 35,
@@ -147,12 +148,21 @@ test('collapsed: each bar segment carries a hover tooltip, in an interactive Svg
   }))
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const svgs = await ui.findAll({ type: 'Svg' })
-  const bar = svgs.find(s => String(s.props.source).includes('<title>'))
-  expect(bar).toBeTruthy()
+  const bar = (await ui.findAll({ type: 'Svg' })).find(s => String(s.props.alt).startsWith('Context'))
   expect(bar?.props.isInteractive).toBe(true)
-  expect(String(bar?.props.source)).toContain('<title>Messages 106.5K (27%)</title>')
-  expect(String(bar?.props.source)).toContain('<title>Buffer 33K (8%)</title>')
   expect(String(bar?.props.source)).toContain(':hover')
+
+  type Node = { type?: string; props?: Record<string, unknown>; hover?: { scope?: string; display?: string }; children?: unknown[] }
+  const walk = (n: unknown): Node[] =>
+    n && typeof n === 'object' ? [n as Node, ...((n as Node).children ?? []).flatMap(walk)] : []
+  const root = (await ui.findAll({ type: 'Box' }))[0]
+  const nodes = walk({ type: 'Box', children: root?.children })
+  const hidden = nodes.find(n => n.props?.display === 'none')
+  expect(hidden?.hover?.display).toBe('flex')
+  expect(hidden?.hover?.scope).toBeTruthy()
+  expect(JSON.stringify(hidden)).toContain('Messages')
+  expect(JSON.stringify(hidden)).toContain('Buffer')
+  const trigger = nodes.find(n => n !== hidden && n.hover?.scope === hidden?.hover?.scope)
+  expect(JSON.stringify(trigger)).toContain('"Svg"')
   await ui.unmount()
 })

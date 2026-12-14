@@ -50,15 +50,16 @@ export const fmt = (n: number) => `${(n / 1000).toFixed(1).replace(/\.0$/, '')}K
 
 const BAR_W = 460
 const BAR_H = 8
+/** Hover group joining the bar to the legend it reveals while collapsed. */
+const LEGEND_SCOPE = 'context-meter-legend'
 const GAP = 1.5
 
-/** Segments with a small gap and soft corners, inside a fully rounded bar over its track; each names itself on hover. */
+/** Segments with a small gap and soft corners, inside a fully rounded bar over its track; a hovered segment lights up. */
 export function barSvg(groups: Group[], max: number): string {
   let x = 0
   const pills = groups.map(g => {
     const w = Math.max(3, (g.tokens / max) * BAR_W - GAP)
-    const tip = `${g.label} ${fmt(g.tokens)} (${Math.round((g.tokens / max) * 100)}%)`
-    const pill = `<rect x="${x.toFixed(1)}" width="${w.toFixed(1)}" height="${BAR_H}" class="s" rx="2" fill="${g.color}"><title>${tip}</title></rect>`
+    const pill = `<rect x="${x.toFixed(1)}" width="${w.toFixed(1)}" height="${BAR_H}" class="s" rx="2" fill="${g.color}"/>`
     x += w + GAP
     return pill
   })
@@ -126,7 +127,9 @@ export const register: Register = on => {
         <Box flexDirection="column" rowGap="sm" width="100%">
           <Box flexDirection="row" alignItems="center" columnGap="sm">
             <Svg source={ringSvg(f.percent)} alt="" width={16} height={16} />
-            <Svg source={barSvg(groups, f.max)} alt={`Context ${total}`} width={BAR_W} height={BAR_H} isInteractive />
+            <Box hover={{ scope: LEGEND_SCOPE }}>
+              <Svg source={barSvg(groups, f.max)} alt={`Context ${total}`} width={BAR_W} height={BAR_H} isInteractive />
+            </Box>
             <Box flexGrow={1} />
             <Button key="context-meter" plain onPress={() => update($, open, v => !v)}>
               <Box flexDirection="row" alignItems="center" columnGap="sm" flexShrink={0}>
@@ -137,19 +140,22 @@ export const register: Register = on => {
               </Box>
             </Button>
           </Box>
-          {isOpen ? (
-            <Box flexDirection="row" columnGap="sm">
-              {groups.map(g => (
-                <Text size="caption">
-                  <Text color={g.color}>●</Text>
-                  <Text dimColor>
-                    {' '}
-                    {g.label} {fmt(g.tokens)}
-                  </Text>
+          <Box
+            flexDirection="row"
+            columnGap="sm"
+            display={isOpen ? 'flex' : 'none'}
+            hover={isOpen ? undefined : { scope: LEGEND_SCOPE, display: 'flex' }}
+          >
+            {groups.map(g => (
+              <Text size="caption">
+                <Text color={g.color}>●</Text>
+                <Text dimColor>
+                  {' '}
+                  {g.label} {fmt(g.tokens)}
                 </Text>
-              ))}
-            </Box>
-          ) : null}
+              </Text>
+            ))}
+          </Box>
         </Box>
       )
     }
