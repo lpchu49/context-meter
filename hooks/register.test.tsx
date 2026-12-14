@@ -133,7 +133,7 @@ test('the ring fills to the percentage', () => {
   expect(ringSvg(140)).toContain(`stroke-dasharray="${C.toFixed(2)} ${C.toFixed(2)}"`)
 })
 
-test('collapsed: hovering the bar (drawn as an image) reveals the legend', async ($, on) => {
+test('collapsed: hovering the band reveals the legend through a keyed Box', async ($, on) => {
   on('state.get', { key: 'fill' }, () => ({
     value: {
       value: {
@@ -158,10 +158,8 @@ test('collapsed: hovering the bar (drawn as an image) reveals the legend', async
   const nodes = walk({ type: 'Box', children: root?.children })
   const hidden = nodes.find(n => n.props?.display === 'none')
   expect(hidden?.hover?.display).toBe('flex')
-  expect(hidden?.hover?.scope).toBeTruthy()
   expect(JSON.stringify(hidden)).toContain('Messages')
   expect(JSON.stringify(hidden)).toContain('Buffer')
-  const trigger = nodes.find(n => n !== hidden && n.hover?.scope === hidden?.hover?.scope)
-  expect(JSON.stringify(trigger)).toContain('"Svg"')
+  expect(root?.props.key).toBe('context-meter-band')
   await ui.unmount()
 })

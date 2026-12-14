@@ -50,8 +50,6 @@ export const fmt = (n: number) => `${(n / 1000).toFixed(1).replace(/\.0$/, '')}K
 
 const BAR_W = 460
 const BAR_H = 8
-/** Hover group joining the bar to the legend it reveals while collapsed; the bar stays an image, since an interactive Svg's frame keeps the pointer from the page. */
-const LEGEND_SCOPE = 'context-meter-legend'
 const GAP = 1.5
 
 /** Segments with a small gap and soft corners, inside a fully rounded bar over its track */
@@ -119,16 +117,15 @@ export const register: Register = on => {
     const groups = f.groups ?? []
     const total = `${fmt(f.tokens)} / ${fmt(f.max)} (${f.percent}%)`
 
+    /** Hovering the keyed band reveals the hidden legend in pure CSS; a hover with only a scope draws nothing in the app. */
     if (e.surface !== 'terminal') {
       const { Box, Text, Svg, Button } = $.ui.resolve(e)
       const isOpen = await read($, open)
       return (
-        <Box flexDirection="column" rowGap="sm" width="100%">
+        <Box key="context-meter-band" flexDirection="column" rowGap="sm" width="100%">
           <Box flexDirection="row" alignItems="center" columnGap="sm">
             <Svg source={ringSvg(f.percent)} alt="" width={16} height={16} />
-            <Box hover={{ scope: LEGEND_SCOPE }}>
-              <Svg source={barSvg(groups, f.max)} alt={`Context ${total}`} width={BAR_W} height={BAR_H} />
-            </Box>
+            <Svg source={barSvg(groups, f.max)} alt={`Context ${total}`} width={BAR_W} height={BAR_H} />
             <Box flexGrow={1} />
             <Button key="context-meter" plain onPress={() => update($, open, v => !v)}>
               <Box flexDirection="row" alignItems="center" columnGap="sm" flexShrink={0}>
@@ -143,7 +140,7 @@ export const register: Register = on => {
             flexDirection="row"
             columnGap="sm"
             display={isOpen ? 'flex' : 'none'}
-            hover={isOpen ? undefined : { scope: LEGEND_SCOPE, display: 'flex' }}
+            hover={isOpen ? undefined : { display: 'flex' }}
           >
             {groups.map(g => (
               <Text size="caption">
