@@ -65,10 +65,15 @@ function spans(groups: Group[], max: number): Span[] {
   })
 }
 
-/** Segments with a small gap and soft corners, inside a fully rounded bar over its track */
-export function barSvg(groups: Group[], max: number): string {
+/** A #RRGGBB color mixed a third of the way to white. */
+export const lighten = (hex: string) =>
+  `#${[1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) + (255 - parseInt(hex.slice(i, i + 2), 16)) / 3).toString(16).padStart(2, '0')).join('')}`
+
+/** Segments with a small gap and soft corners, inside a fully rounded bar over its track; the `lit` segment drawn lighter. */
+export function barSvg(groups: Group[], max: number, lit?: Group): string {
   const pills = spans(groups, max).map(
-    ({ group, x, w }) => `<rect x="${x.toFixed(1)}" width="${w.toFixed(1)}" height="${BAR_H}" rx="2" fill="${group.color}"/>`,
+    ({ group, x, w }) =>
+      `<rect x="${x.toFixed(1)}" width="${w.toFixed(1)}" height="${BAR_H}" rx="2" fill="${group === lit ? lighten(group.color) : group.color}"/>`,
   )
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${BAR_W}" height="${BAR_H}" viewBox="0 0 ${BAR_W} ${BAR_H}">` +
@@ -155,12 +160,33 @@ export const register: Register = on => {
             <Box flexDirection="row" flexShrink={0}>
               {slices(groups, f.max).map(({ group, x, w }) =>
                 group ? (
-                  /** A keyed Box per segment: hovering it lifts its card, a slice of the image bar keeps the pointer on the page. */
+                  /**
+                   * A keyed Box per segment, its slice an image so the pointer stays on the page.
+                   * Hovering it lifts its card; the transparent cover on top lights the segment's
+                   * group (its no-op `top` gives it the hover rule a group needs), revealing a lighter slice.
+                   */
                   <Box key={`context-meter-seg-${group.label}`} flexShrink={0}>
                     <Svg source={sliceSvg(bar, x, w)} alt={tip(group, f.max)} width={w} height={BAR_H} />
                     <Box position="absolute" display="none" hover={{ display: 'flex' }}>
                       <Text size="caption">{tip(group, f.max)}</Text>
                     </Box>
+                    <Box
+                      position="absolute"
+                      top={0}
+                      left={0}
+                      display="none"
+                      hover={{ scope: `context-meter-${group.label}`, display: 'flex' }}
+                    >
+                      <Svg source={sliceSvg(barSvg(groups, f.max, group), x, w)} alt="" width={w} height={BAR_H} />
+                    </Box>
+                    <Box
+                      position="absolute"
+                      top={0}
+                      bottom={0}
+                      left={0}
+                      right={0}
+                      hover={{ scope: `context-meter-${group.label}`, top: 0 }}
+                    />
                   </Box>
                 ) : (
                   <Svg source={sliceSvg(bar, x, w)} alt={`Context ${total}`} width={w} height={BAR_H} />
