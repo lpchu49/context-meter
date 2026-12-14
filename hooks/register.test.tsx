@@ -53,15 +53,15 @@ test('desktop card: one line by default; pressing it shows the legend', async ($
   expect(await ui.find({ type: 'Text', text: /Context window/ })).toBeFalsy()
   expect(await ui.find({ type: 'Text', text: /175\.4K \/ 400K \(44%\)/ })).toBeTruthy()
   expect(await ui.find({ type: 'Svg' })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /Messages/ })).toBeFalsy()
+  expect(await ui.find({ type: 'Text', text: /● Messages/ })).toBeFalsy()
 
   await ui.press({ key: 'context-meter' })
-  expect(await ui.find({ type: 'Text', text: /Messages 106\.5K/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /MCP 25\.3K/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /Tools 15\.7K/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /System 11\.8K/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /Other 16\.1K/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /Buffer 33K/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /● Messages 106\.5K/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /● MCP 25\.3K/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /● Tools 15\.7K/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /● System 11\.8K/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /● Other 16\.1K/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /● Buffer 33K/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /deferred/i })).toBeFalsy()
   await ui.unmount()
 })
@@ -130,4 +130,51 @@ test('the ring fills to the percentage', () => {
   expect(ringSvg(64)).toContain(`stroke-dasharray="${(0.64 * C).toFixed(2)} ${C.toFixed(2)}"`)
   expect(ringSvg(0)).toContain(`stroke-dasharray="0.00 ${C.toFixed(2)}"`)
   expect(ringSvg(140)).toContain(`stroke-dasharray="${C.toFixed(2)} ${C.toFixed(2)}"`)
+})
+
+test('collapsed: each segment has a hover card and a brighter copy shown over it on hover', async ($, on) => {
+  on('state.get', { key: 'fill' }, () => ({
+    value: {
+      value: {
+        tokens: 139500, max: 400000, percent: 35,
+        groups: [
+          { label: 'Messages', tokens: 106500, color: '#4D8AE6' },
+          { label: 'Buffer', tokens: 33000, color: '#5E5E5E' },
+        ],
+      },
+      version: 1,
+    },
+  }))
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  type Node = { type?: string; props?: Record<string, unknown>; hover?: { scope?: string; display?: string; top?: number }; children?: unknown[] }
+  const walk = (n: unknown): Node[] =>
+    n && typeof n === 'object' ? [n as Node, ...((n as Node).children ?? []).flatMap(walk)] : []
+  const root = (await ui.findAll({ type: 'Box' }))[0]
+  const nodes = walk({ type: 'Box', children: root?.children })
+
+  const segs = nodes.filter(n => String(n.props?.key ?? '').startsWith('context-meter-seg-'))
+  expect(segs.length).toBe(2)
+  for (const [seg, tip] of [[segs[0], 'Messages 106.5K (27%)'], [segs[1], 'Buffer 33K (8%)']] as const) {
+    const placed = walk(seg).filter(n => n.props?.position === 'absolute')
+    const card = placed.find(n => !n.hover?.scope)
+    expect(card?.props?.display).toBe('none')
+    expect(card?.hover?.display).toBe('flex')
+    expect(JSON.stringify(card)).toContain(tip)
+
+    const glow = placed.find(n => n.hover?.scope && n.hover.display === 'flex')
+    expect(glow?.props?.display).toBe('none')
+    expect(JSON.stringify(glow)).toContain('"Svg"')
+    const trigger = placed.find(n => n.hover?.scope === glow?.hover?.scope && n !== glow)
+    expect(trigger?.hover?.top).toBe(0)
+    expect([trigger?.props?.top, trigger?.props?.bottom, trigger?.props?.left, trigger?.props?.right]).toEqual([0, 0, 0, 0])
+  }
+  const scopes = segs.map(seg => walk(seg).find(n => n.hover?.scope)?.hover?.scope)
+  expect(new Set(scopes).size).toBe(2)
+
+  const slices = nodes.filter(n => n.type === 'Svg' && n.props?.alt !== '' && Number(n.props?.height) === 8)
+  const width = slices.reduce((a, n) => a + Number(n.props?.width), 0)
+  expect(Math.abs(width - 460)).toBeLessThan(0.01)
+  expect(nodes.some(n => n.props?.display === 'none' && JSON.stringify(n).includes('● Messages'))).toBe(false)
+  await ui.unmount()
 })
