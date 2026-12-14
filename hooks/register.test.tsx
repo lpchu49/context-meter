@@ -53,16 +53,15 @@ test('desktop card: one line by default; pressing it shows the legend', async ($
   expect(await ui.find({ type: 'Text', text: /Context window/ })).toBeFalsy()
   expect(await ui.find({ type: 'Text', text: /175\.4K \/ 400K \(44%\)/ })).toBeTruthy()
   expect(await ui.find({ type: 'Svg' })).toBeTruthy()
-  expect((await ui.findAll({ type: 'Box' })).some(b => b.props.display === 'none')).toBe(true)
+  expect(await ui.find({ type: 'Text', text: /● Messages/ })).toBeFalsy()
 
   await ui.press({ key: 'context-meter' })
-  expect((await ui.findAll({ type: 'Box' })).some(b => b.props.display === 'none')).toBe(false)
-  expect(await ui.find({ type: 'Text', text: /Messages 106\.5K/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /MCP 25\.3K/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /Tools 15\.7K/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /System 11\.8K/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /Other 16\.1K/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /Buffer 33K/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /● Messages 106\.5K/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /● MCP 25\.3K/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /● Tools 15\.7K/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /● System 11\.8K/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /● Other 16\.1K/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /● Buffer 33K/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /deferred/i })).toBeFalsy()
   await ui.unmount()
 })
@@ -133,7 +132,7 @@ test('the ring fills to the percentage', () => {
   expect(ringSvg(140)).toContain(`stroke-dasharray="${C.toFixed(2)} ${C.toFixed(2)}"`)
 })
 
-test('collapsed: hovering the band reveals the legend through a keyed Box', async ($, on) => {
+test('collapsed: each segment is its own hover box with a card naming it', async ($, on) => {
   on('state.get', { key: 'fill' }, () => ({
     value: {
       value: {
@@ -148,18 +147,25 @@ test('collapsed: hovering the band reveals the legend through a keyed Box', asyn
   }))
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const bar = (await ui.findAll({ type: 'Svg' })).find(s => String(s.props.alt).startsWith('Context'))
-  expect(bar?.props.isInteractive).toBeFalsy()
-
   type Node = { type?: string; props?: Record<string, unknown>; hover?: { scope?: string; display?: string }; children?: unknown[] }
   const walk = (n: unknown): Node[] =>
     n && typeof n === 'object' ? [n as Node, ...((n as Node).children ?? []).flatMap(walk)] : []
   const root = (await ui.findAll({ type: 'Box' }))[0]
   const nodes = walk({ type: 'Box', children: root?.children })
-  const hidden = nodes.find(n => n.props?.display === 'none')
-  expect(hidden?.hover?.display).toBe('flex')
-  expect(JSON.stringify(hidden)).toContain('Messages')
-  expect(JSON.stringify(hidden)).toContain('Buffer')
-  expect(root?.props.key).toBe('context-meter-band')
+
+  const segs = nodes.filter(n => String(n.props?.key ?? '').startsWith('context-meter-seg-'))
+  expect(segs.length).toBe(2)
+  for (const [seg, tip] of [[segs[0], 'Messages 106.5K (27%)'], [segs[1], 'Buffer 33K (8%)']] as const) {
+    const card = walk(seg).find(n => n.props?.position === 'absolute')
+    expect(card?.props?.display).toBe('none')
+    expect(card?.hover?.display).toBe('flex')
+    expect(card?.hover?.scope).toBeUndefined()
+    expect(JSON.stringify(card)).toContain(tip)
+  }
+
+  const slices = nodes.filter(n => n.type === 'Svg' && String(n.props?.source).includes('viewBox="') && Number(n.props?.height) === 8)
+  const width = slices.reduce((a, n) => a + Number(n.props?.width), 0)
+  expect(Math.abs(width - 460)).toBeLessThan(0.01)
+  expect(nodes.some(n => n.props?.display === 'none' && JSON.stringify(n).includes('● Messages'))).toBe(false)
   await ui.unmount()
 })

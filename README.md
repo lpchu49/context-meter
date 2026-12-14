@@ -15,7 +15,7 @@
 *Illustration drawn with the mod's colors and sizes; in the app the text uses the app's own font and colors.*
 
 - Styled after the desktop `/context` card: a small ring that fills with the percentage, a segmented bar in its colors with the total at its end, e.g. `197.8K / 400K (49%)`, against the autocompact window
-- One line by default; hover the card to show the legend, or click the total to keep it open: Messages, MCP (tools), Tools (built-in), System (prompt), Other, Buffer (autocompact)
+- One line by default; hover a segment to see its name and size, or click the total to show the legend: Messages, MCP (tools), Tools (built-in), System (prompt), Other, Buffer (autocompact)
 - Local estimate only, no API calls; updates after each turn and after compaction
 - Tried in the desktop app only; the terminal (as a text bar) and VS Code are supported in code but untested
 
