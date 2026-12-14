@@ -50,22 +50,21 @@ export const fmt = (n: number) => `${(n / 1000).toFixed(1).replace(/\.0$/, '')}K
 
 const BAR_W = 460
 const BAR_H = 8
-/** Hover group joining the bar to the legend it reveals while collapsed. */
+/** Hover group joining the bar to the legend it reveals while collapsed; the bar stays an image, since an interactive Svg's frame keeps the pointer from the page. */
 const LEGEND_SCOPE = 'context-meter-legend'
 const GAP = 1.5
 
-/** Segments with a small gap and soft corners, inside a fully rounded bar over its track; a hovered segment lights up. */
+/** Segments with a small gap and soft corners, inside a fully rounded bar over its track */
 export function barSvg(groups: Group[], max: number): string {
   let x = 0
   const pills = groups.map(g => {
     const w = Math.max(3, (g.tokens / max) * BAR_W - GAP)
-    const pill = `<rect x="${x.toFixed(1)}" width="${w.toFixed(1)}" height="${BAR_H}" class="s" rx="2" fill="${g.color}"/>`
+    const pill = `<rect x="${x.toFixed(1)}" width="${w.toFixed(1)}" height="${BAR_H}" rx="2" fill="${g.color}"/>`
     x += w + GAP
     return pill
   })
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${BAR_W}" height="${BAR_H}" viewBox="0 0 ${BAR_W} ${BAR_H}">` +
-    '<style>.s:hover{filter:brightness(1.35)}</style>' +
     `<clipPath id="r"><rect width="${BAR_W}" height="${BAR_H}" rx="${BAR_H / 2}"/></clipPath>` +
     `<g clip-path="url(#r)"><rect width="${BAR_W}" height="${BAR_H}" fill="${TRACK}"/>${pills.join('')}</g></svg>`
   )
@@ -128,7 +127,7 @@ export const register: Register = on => {
           <Box flexDirection="row" alignItems="center" columnGap="sm">
             <Svg source={ringSvg(f.percent)} alt="" width={16} height={16} />
             <Box hover={{ scope: LEGEND_SCOPE }}>
-              <Svg source={barSvg(groups, f.max)} alt={`Context ${total}`} width={BAR_W} height={BAR_H} isInteractive />
+              <Svg source={barSvg(groups, f.max)} alt={`Context ${total}`} width={BAR_W} height={BAR_H} />
             </Box>
             <Box flexGrow={1} />
             <Button key="context-meter" plain onPress={() => update($, open, v => !v)}>

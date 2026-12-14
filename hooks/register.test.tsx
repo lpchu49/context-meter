@@ -133,7 +133,7 @@ test('the ring fills to the percentage', () => {
   expect(ringSvg(140)).toContain(`stroke-dasharray="${C.toFixed(2)} ${C.toFixed(2)}"`)
 })
 
-test('collapsed: hovering the bar reveals the legend and lights the segment', async ($, on) => {
+test('collapsed: hovering the bar (drawn as an image) reveals the legend', async ($, on) => {
   on('state.get', { key: 'fill' }, () => ({
     value: {
       value: {
@@ -149,8 +149,7 @@ test('collapsed: hovering the bar reveals the legend and lights the segment', as
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const bar = (await ui.findAll({ type: 'Svg' })).find(s => String(s.props.alt).startsWith('Context'))
-  expect(bar?.props.isInteractive).toBe(true)
-  expect(String(bar?.props.source)).toContain(':hover')
+  expect(bar?.props.isInteractive).toBeFalsy()
 
   type Node = { type?: string; props?: Record<string, unknown>; hover?: { scope?: string; display?: string }; children?: unknown[] }
   const walk = (n: unknown): Node[] =>
