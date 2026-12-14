@@ -131,3 +131,28 @@ test('the ring fills to the percentage', () => {
   expect(ringSvg(0)).toContain(`stroke-dasharray="0.00 ${C.toFixed(2)}"`)
   expect(ringSvg(140)).toContain(`stroke-dasharray="${C.toFixed(2)} ${C.toFixed(2)}"`)
 })
+
+test('collapsed: each bar segment carries a hover tooltip, in an interactive Svg', async ($, on) => {
+  on('state.get', () => ({
+    value: {
+      value: {
+        tokens: 139500, max: 400000, percent: 35,
+        groups: [
+          { label: 'Messages', tokens: 106500, color: '#4D8AE6' },
+          { label: 'Buffer', tokens: 33000, color: '#5E5E5E' },
+        ],
+      },
+      version: 1,
+    },
+  }))
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const svgs = await ui.findAll({ type: 'Svg' })
+  const bar = svgs.find(s => String(s.props.source).includes('<title>'))
+  expect(bar).toBeTruthy()
+  expect(bar?.props.isInteractive).toBe(true)
+  expect(String(bar?.props.source)).toContain('<title>Messages 106.5K (27%)</title>')
+  expect(String(bar?.props.source)).toContain('<title>Buffer 33K (8%)</title>')
+  expect(String(bar?.props.source)).toContain(':hover')
+  await ui.unmount()
+})
