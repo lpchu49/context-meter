@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { ringSvg } from './register'
+import { ringColor, ringSvg } from './register'
 import type { ContextCategory, ContextCategoryId, ContextCategoryKind, SessionContextBreakdown, SessionAppendInput } from 'claude-code'
 
 const BAND = {
@@ -32,7 +32,7 @@ const CATEGORIES = [
   row('autocompact_buffer', 33000, 'inactive', 'buffer'),
 ]
 
-test('desktop card: percent and totals over the bar; pressing it shows the legend and free space', async ($, on) => {
+test('desktop card: percent, free space and totals over the bar; pressing it shows the legend', async ($, on) => {
   on('session.usage', () => ({
     value: {
       startedAt: 0,
@@ -55,7 +55,7 @@ test('desktop card: percent and totals over the bar; pressing it shows the legen
   expect(await ui.find({ type: 'Text', text: /^175\.4K \/ 400K$/ })).toBeTruthy()
   expect(await ui.find({ type: 'Svg' })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /● Messages/ })).toBeFalsy()
-  expect(await ui.find({ type: 'Text', text: /left before auto-compact/ })).toBeFalsy()
+  expect(await ui.find({ type: 'Text', text: /191\.6K left before auto-compact$/ })).toBeTruthy()
 
   await ui.press({ key: 'context-meter' })
   expect(await ui.find({ type: 'Text', text: /● Messages 106\.5K/ })).toBeTruthy()
@@ -65,7 +65,6 @@ test('desktop card: percent and totals over the bar; pressing it shows the legen
   expect(await ui.find({ type: 'Text', text: /● Other 16\.1K/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /● Buffer 33K/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /deferred/i })).toBeFalsy()
-  expect(await ui.find({ type: 'Text', text: /^191\.6K left before auto-compact$/ })).toBeTruthy()
   await ui.unmount()
 })
 
@@ -179,9 +178,9 @@ test('collapsed: each segment has a hover card and a brighter copy shown over it
   const scopes = segs.map(seg => walk(seg).find(n => n.hover?.scope)?.hover?.scope)
   expect(new Set(scopes).size).toBe(2)
 
-  const slices = nodes.filter(n => n.type === 'Svg' && n.props?.alt !== '' && Number(n.props?.height) === 8)
-  const width = slices.reduce((a, n) => a + Number(n.props?.width), 0)
-  expect(Math.abs(width - 460)).toBeLessThan(0.01)
+  expect(segs.map(seg => seg.props?.flexGrow)).toEqual([2663, 825])
+  const track = nodes.find(n => n.type === 'Box' && n.children?.length === 1 && JSON.stringify(n).includes('"alt":"Context '))
+  expect(track?.props?.flexGrow).toBe(10000 - 2663 - 825)
   expect(nodes.some(n => n.props?.display === 'none' && JSON.stringify(n).includes('● Messages'))).toBe(false)
   await ui.unmount()
 })
@@ -200,4 +199,12 @@ test('collapsed: the totals row sits above the bar, not beside it', async ($, on
   expect(JSON.stringify(top)).not.toContain('context-meter-seg-')
   expect(JSON.stringify(bar)).toContain('context-meter-seg-Messages')
   await ui.unmount()
+})
+
+test('the ring turns amber, then red, as usage nears the auto-compact point', () => {
+  const at = (tokens: number, free: number) => ringColor({ tokens, free, max: 400000, percent: 0 })
+  expect(at(100000, 267000)).toBe('#9C9C9C')
+  expect(at(230000, 137000)).toBe('#D9A33A')
+  expect(at(300000, 67000)).toBe('#E5534B')
+  expect(ringColor({ tokens: 330000, max: 400000, percent: 82 })).toBe('#E5534B')
 })
