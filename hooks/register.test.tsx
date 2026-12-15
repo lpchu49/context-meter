@@ -243,9 +243,9 @@ const SAVED = {
 test('compact: a primary button, only when expanded, that compacts on one press', async ($, on) => {
   on('state.get', { key: 'fill' }, () => SAVED)
   const calls: unknown[] = []
-  on('session.compact', (_$, e) => {
-    calls.push(e)
-    return { skip: 'test' }
+  on('command.run', (_$, e) => {
+    calls.push(e.command)
+    return { text: 'compacted' }
   })
   on('ui.toast', () => ({ value: undefined }))
 
@@ -258,23 +258,7 @@ test('compact: a primary button, only when expanded, that compacts on one press'
   expect(button?.props.plain).toBeUndefined()
 
   await ui.press({ key: 'context-meter-compact' })
-  expect(calls.length).toBe(1)
-  await ui.unmount()
-})
-
-test('compact: a skipped compaction says why', async ($, on) => {
-  on('state.get', { key: 'fill' }, () => SAVED)
-  on('session.compact', () => ({ skip: 'blocked by a hook' }))
-  const toasts: unknown[] = []
-  on('ui.toast', (_$, e) => {
-    toasts.push(e)
-    return { value: undefined }
-  })
-
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.press({ key: 'context-meter' })
-  await ui.press({ key: 'context-meter-compact' })
-  expect(JSON.stringify(toasts)).toContain('blocked by a hook')
+  expect(calls).toEqual(['compact'])
   await ui.unmount()
 })
 

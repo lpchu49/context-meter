@@ -109,10 +109,13 @@ export function cells(groups: Group[], max: number, width = 30): { counts: numbe
   return { counts, rest }
 }
 
-/** Compacts as /compact does; a hook's veto, or a turn that started meanwhile, is said in a toast. */
+/**
+ * Runs /compact as if typed. Not $.session.compact(): the desktop runs the engine as an
+ * SDK session, where that call is unavailable and compaction only runs as the command.
+ * A refusal is said in a toast.
+ */
 async function compactNow($: EngineInterface) {
-  const result = await $.session.compact().catch((err: Error) => ({ skip: err.message }))
-  if ('skip' in result) $.ui.toast(`Not compacted: ${result.skip}`)
+  await $.command.run({ command: 'compact' }).catch((err: Error) => $.ui.toast(`Not compacted: ${err.message}`))
 }
 
 export const register: Register = on => {
