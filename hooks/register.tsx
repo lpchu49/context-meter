@@ -41,6 +41,7 @@ async function refresh($: EngineInterface) {
     max: b.rawMaxTokens,
     percent: b.percentage,
     groups: toGroups(b.categories),
+    free: b.categories.filter(c => c.kind === 'free').reduce((n, c) => n + c.tokens, 0),
   }
   await update($, fill, () => next)
 }
@@ -48,73 +49,53 @@ async function refresh($: EngineInterface) {
 /** Tokens as /context writes them: 189.2K, 400K. */
 export const fmt = (n: number) => `${(n / 1000).toFixed(1).replace(/\.0$/, '')}K`
 
-const BAR_W = 460
 const BAR_H = 8
 const GAP = 1.5
-
-type Span = { group: Group; x: number; w: number }
-
-/** Where each segment's pill sits on the bar, left to right. */
-function spans(groups: Group[], max: number): Span[] {
-  let x = 0
-  return groups.map(group => {
-    const w = Math.max(3, (group.tokens / max) * BAR_W - GAP)
-    const span = { group, x, w }
-    x += w + GAP
-    return span
-  })
-}
 
 /** A #RRGGBB color mixed a third of the way to white. */
 export const lighten = (hex: string) =>
   `#${[1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) + (255 - parseInt(hex.slice(i, i + 2), 16)) / 3).toString(16).padStart(2, '0')).join('')}`
 
-/** Segments with a small gap and soft corners, inside a fully rounded bar over its track; the `lit` segment drawn lighter. */
-export function barSvg(groups: Group[], max: number, lit?: Group): string {
-  const pills = spans(groups, max).map(
-    ({ group, x, w }) =>
-      `<rect x="${x.toFixed(1)}" width="${w.toFixed(1)}" height="${BAR_H}" rx="2" fill="${group === lit ? lighten(group.color) : group.color}"/>`,
-  )
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${BAR_W}" height="${BAR_H}" viewBox="0 0 ${BAR_W} ${BAR_H}">` +
-    `<clipPath id="r"><rect width="${BAR_W}" height="${BAR_H}" rx="${BAR_H / 2}"/></clipPath>` +
-    `<g clip-path="url(#r)"><rect width="${BAR_W}" height="${BAR_H}" fill="${TRACK}"/>${pills.join('')}</g></svg>`
-  )
+/**
+ * One segment's pill, stretching to whatever width its box gives it (no viewBox, so
+ * percentages resolve against the drawn size), with GAP px left clear on its right.
+ * The first segment gets a round left end.
+ */
+export function pillSvg(color: string, isFirst: boolean): string {
+  const body = isFirst
+    ? `<rect width="8" height="${BAR_H}" rx="4" fill="${color}"/><rect x="4" height="${BAR_H}" rx="2" style="width:calc(100% - ${GAP + 4}px)" fill="${color}"/>`
+    : `<rect height="${BAR_H}" rx="2" style="width:calc(100% - ${GAP}px)" fill="${color}"/>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="${BAR_H}">${body}</svg>`
 }
 
-/** The part of the whole bar from x to x + w, so slices side by side draw the bar unchanged. */
-const sliceSvg = (bar: string, x: number, w: number) =>
-  bar.replace(
-    `width="${BAR_W}" height="${BAR_H}" viewBox="0 0 ${BAR_W} ${BAR_H}"`,
-    `width="${w}" height="${BAR_H}" viewBox="${x} 0 ${w} ${BAR_H}"`,
-  )
+/** The free track: a round right end, its left end drawn past the edge so it stays square. */
+const TRACK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="${BAR_H}"><rect x="-8" height="${BAR_H}" rx="4" style="width:calc(100% + 8px)" fill="${TRACK}"/></svg>`
 
-/** One slice per segment, cut on whole pixels mid-gap so no seam shows, then the free track; widths sum to the bar's. */
-export function slices(groups: Group[], max: number): { group?: Group; x: number; w: number }[] {
-  const cuts = spans(groups, max).map(({ group, x, w }) => ({ group, end: Math.min(BAR_W, Math.round(x + w + GAP / 2)) }))
-  const parts = cuts.map(({ group, end }, i) => ({ group, x: cuts[i - 1]?.end ?? 0, w: end - (cuts[i - 1]?.end ?? 0) })).filter(p => p.w > 0)
-  const end = cuts.at(-1)?.end ?? 0
-  return end < BAR_W ? [...parts, { x: end, w: BAR_W - end }] : parts
+/** A share of the window in ten-thousandths, the finest flexGrow the engine takes. */
+const grow = (tokens: number, max: number) => Math.round((tokens / max) * 10000)
+
+/** Wide enough to fill any box; the desktop caps an Svg at its box's width. */
+const STRETCH = 4096
+
+/** How close usage is to the auto-compact point (used plus free space): grey, then amber from 60%, red from 80%. */
+export function ringColor(f: Fill): string {
+  const used = f.free === undefined ? f.tokens / f.max : f.tokens / (f.tokens + f.free)
+  return used >= 0.8 ? '#E5534B' : used >= 0.6 ? '#D9A33A' : '#9C9C9C'
 }
 
 /** A segment's hover card: Messages 106.5K (27%). */
 const tip = (g: Group, max: number) => `${g.label} ${fmt(g.tokens)} (${Math.round((g.tokens / max) * 100)}%)`
 
 /** A small ring drawn clockwise from the top to the percentage. */
-export function ringSvg(percent: number): string {
+export function ringSvg(percent: number, color = '#9C9C9C'): string {
   const C = 2 * Math.PI * 6
   const filled = (Math.min(100, Math.max(0, percent)) / 100) * C
   return (
     '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="2">' +
     `<circle cx="8" cy="8" r="6" stroke="${TRACK}"/>` +
-    `<path d="M8 2a6 6 0 1 1 0 12a6 6 0 1 1 0-12" stroke="#9C9C9C" stroke-linecap="round" stroke-dasharray="${filled.toFixed(2)} ${C.toFixed(2)}"/></svg>`
+    `<path d="M8 2a6 6 0 1 1 0 12a6 6 0 1 1 0-12" stroke="${color}" stroke-linecap="round" stroke-dasharray="${filled.toFixed(2)} ${C.toFixed(2)}"/></svg>`
   )
 }
-
-/** A chevron pointing right, or down when open. */
-const chevron = (isOpen: boolean) =>
-  '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">' +
-  `<path d="${isOpen ? 'M3 4.5l3 3 3-3' : 'M4.5 3l3 3-3 3'}"/></svg>`
 
 /** Bar cells per group for the terminal (at least one each) and the cells left over. */
 export function cells(groups: Group[], max: number, width = 30): { counts: number[]; rest: number } {
@@ -152,56 +133,59 @@ export const register: Register = on => {
     if (e.surface !== 'terminal') {
       const { Box, Text, Svg, Button } = $.ui.resolve(e)
       const isOpen = await read($, open)
-      const bar = barSvg(groups, f.max)
       return (
         <Box flexDirection="column" rowGap="sm" width="100%">
           <Box flexDirection="row" alignItems="center" columnGap="sm">
-            <Svg source={ringSvg(f.percent)} alt="" width={16} height={16} />
-            <Box flexDirection="row" flexShrink={0}>
-              {slices(groups, f.max).map(({ group, x, w }) =>
-                group ? (
-                  /**
-                   * A keyed Box per segment, its slice an image so the pointer stays on the page.
-                   * Hovering it lifts its card; the transparent cover on top lights the segment's
-                   * group (its no-op `top` gives it the hover rule a group needs), revealing a lighter slice.
-                   */
-                  <Box key={`context-meter-seg-${group.label}`} flexShrink={0}>
-                    <Svg source={sliceSvg(bar, x, w)} alt={tip(group, f.max)} width={w} height={BAR_H} />
-                    <Box position="absolute" display="none" hover={{ display: 'flex' }}>
-                      <Text size="caption">{tip(group, f.max)}</Text>
-                    </Box>
-                    <Box
-                      position="absolute"
-                      top={0}
-                      left={0}
-                      display="none"
-                      hover={{ scope: `context-meter-${group.label}`, display: 'flex' }}
-                    >
-                      <Svg source={sliceSvg(barSvg(groups, f.max, group), x, w)} alt="" width={w} height={BAR_H} />
-                    </Box>
-                    <Box
-                      position="absolute"
-                      top={0}
-                      bottom={0}
-                      left={0}
-                      right={0}
-                      hover={{ scope: `context-meter-${group.label}`, top: 0 }}
-                    />
-                  </Box>
-                ) : (
-                  <Svg source={sliceSvg(bar, x, w)} alt={`Context ${total}`} width={w} height={BAR_H} />
-                ),
-              )}
-            </Box>
+            <Svg source={ringSvg(f.percent, ringColor(f))} alt="" width={16} height={16} />
+            <Text size="footnote">{`${f.percent}% used`}</Text>
+            {f.free === undefined ? null : (
+              <Text size="footnote" dimColor>
+                {`·  ${fmt(f.free)} left before auto-compact`}
+              </Text>
+            )}
             <Box flexGrow={1} />
-            <Button key="context-meter" plain onPress={() => update($, open, v => !v)}>
-              <Box flexDirection="row" alignItems="center" columnGap="sm" flexShrink={0}>
-                <Text size="footnote" tabular dimColor>
-                  {total}
-                </Text>
-                <Svg source={chevron(isOpen)} alt={isOpen ? 'Hide legend' : 'Show legend'} width={12} height={12} />
-              </Box>
+            <Text size="footnote" tabular dimColor>
+              {`${fmt(f.tokens)} / ${fmt(f.max)}`}
+            </Text>
+            <Button key="context-meter" plain label={isOpen ? 'Hide legend' : 'Show legend'} onPress={() => update($, open, v => !v)}>
+              <Text dimColor>{isOpen ? '⌃' : '⌄'}</Text>
             </Button>
+          </Box>
+          <Box flexDirection="row" width="100%">
+            {groups.map((group, i) => (
+              /**
+               * A keyed Box per segment, growing by its tokens so the bar spans the band; its pill an image so the pointer stays
+               * on the page. Hovering it lifts its card; the transparent cover on top lights the
+               * segment's group (its no-op `top` gives it the hover rule a group needs), revealing a lighter pill.
+               */
+              <Box key={`context-meter-seg-${group.label}`} width={0} flexGrow={grow(group.tokens, f.max)} minWidth={0.5}>
+                <Svg source={pillSvg(group.color, i === 0)} alt={tip(group, f.max)} width={STRETCH} height={BAR_H} />
+                <Box position="absolute" display="none" hover={{ display: 'flex' }}>
+                  <Text size="caption">{tip(group, f.max)}</Text>
+                </Box>
+                <Box
+                  position="absolute"
+                  top={0}
+                  left={0}
+                  width="100%"
+                  display="none"
+                  hover={{ scope: `context-meter-${group.label}`, display: 'flex' }}
+                >
+                  <Svg source={pillSvg(lighten(group.color), i === 0)} alt="" width={STRETCH} height={BAR_H} />
+                </Box>
+                <Box
+                  position="absolute"
+                  top={0}
+                  bottom={0}
+                  left={0}
+                  right={0}
+                  hover={{ scope: `context-meter-${group.label}`, top: 0 }}
+                />
+              </Box>
+            ))}
+            <Box width={0} flexGrow={Math.max(0, 10000 - groups.reduce((n, g) => n + grow(g.tokens, f.max), 0))}>
+              <Svg source={TRACK_SVG} alt={`Context ${total}`} width={STRETCH} height={BAR_H} />
+            </Box>
           </Box>
           {isOpen ? (
             <Box flexDirection="row" columnGap="sm">

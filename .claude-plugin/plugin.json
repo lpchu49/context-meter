@@ -1,1 +1,1 @@
-{ "name": "context-meter", "version": "0.8.0", "description": "Shows context usage against the autocompact window above the prompt", "license": "MIT", "types": "./types/index.d.ts" }
+{ "name": "context-meter", "version": "0.9.0", "description": "Shows context usage against the autocompact window above the prompt", "license": "MIT", "types": "./types/index.d.ts" }
