@@ -97,6 +97,11 @@ export function ringSvg(percent: number, color = '#9C9C9C'): string {
   )
 }
 
+/** One chevron shape, pointing down, or up when open. */
+const chevron = (isOpen: boolean) =>
+  '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#8C8C8C" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">' +
+  `<path d="${isOpen ? 'M3 7.5l3-3 3 3' : 'M3 4.5l3 3 3-3'}"/></svg>`
+
 /** Bar cells per group for the terminal (at least one each) and the cells left over. */
 export function cells(groups: Group[], max: number, width = 30): { counts: number[]; rest: number } {
   const counts = groups.map(g => Math.max(1, Math.round((g.tokens / max) * width)))
@@ -144,12 +149,17 @@ export const register: Register = on => {
               </Text>
             )}
             <Box flexGrow={1} />
-            <Text size="footnote" tabular dimColor>
-              {`${fmt(f.tokens)} / ${fmt(f.max)}`}
-            </Text>
-            <Button key="context-meter" plain label={isOpen ? 'Hide legend' : 'Show legend'} onPress={() => update($, open, v => !v)}>
-              <Text dimColor>{isOpen ? '⌃' : '⌄'}</Text>
-            </Button>
+            <Box flexDirection="row" alignItems="center">
+              <Text size="footnote" tabular dimColor>
+                {`${fmt(f.tokens)} / ${fmt(f.max)}`}
+              </Text>
+              {/* A card Button: the padding gives its hover highlight room around the chevron. */}
+              <Button key="context-meter" plain label={isOpen ? 'Hide legend' : 'Show legend'} onPress={() => update($, open, v => !v)}>
+                <Box padding="xs">
+                  <Svg source={chevron(isOpen)} alt="" width={12} height={12} />
+                </Box>
+              </Button>
+            </Box>
           </Box>
           <Box flexDirection="row" width="100%">
             {groups.map((group, i) => (

@@ -208,3 +208,30 @@ test('the ring turns amber, then red, as usage nears the auto-compact point', ()
   expect(at(300000, 67000)).toBe('#E5534B')
   expect(ringColor({ tokens: 330000, max: 400000, percent: 82 })).toBe('#E5534B')
 })
+
+test('the chevron is one drawn shape, flipped when open, sitting right beside the totals', async ($, on) => {
+  on('state.get', { key: 'fill' }, () => ({
+    value: { value: { tokens: 204800, max: 400000, percent: 51, groups: [{ label: 'Messages', tokens: 204800, color: '#4D8AE6' }] }, version: 1 },
+  }))
+  type Node = { type?: string; props?: Record<string, unknown>; children?: unknown[] }
+  const walk = (n: unknown): Node[] =>
+    n && typeof n === 'object' ? [n as Node, ...((n as Node).children ?? []).flatMap(walk)] : []
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const toggle = async () => {
+    const root = (await ui.findAll({ type: 'Box' }))[0]
+    const nodes = walk({ type: 'Box', children: root?.children })
+    const group = nodes.find(n => n.type === 'Box' && (n.children as Node[] | undefined)?.some(c => c.type === 'Button'))
+    const svg = walk(group).find(n => n.type === 'Svg')
+    return { group, source: String(svg?.props?.source ?? '') }
+  }
+
+  const closed = await toggle()
+  expect(closed.group?.props?.columnGap).toBeUndefined()
+  expect(JSON.stringify(closed.group)).toContain('204.8K / 400K')
+  expect(closed.source).toContain('<path')
+  await ui.press({ key: 'context-meter' })
+  const opened = await toggle()
+  expect(opened.source).not.toBe(closed.source)
+  expect(opened.source.replace(/<path[^>]*>/, '')).toBe(closed.source.replace(/<path[^>]*>/, ''))
+  await ui.unmount()
+})
