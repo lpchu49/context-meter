@@ -41,6 +41,7 @@ async function refresh($: EngineInterface) {
     max: b.rawMaxTokens,
     percent: b.percentage,
     groups: toGroups(b.categories),
+    free: b.categories.filter(c => c.kind === 'free').reduce((n, c) => n + c.tokens, 0),
   }
   await update($, fill, () => next)
 }
@@ -157,7 +158,18 @@ export const register: Register = on => {
         <Box flexDirection="column" rowGap="sm" width="100%">
           <Box flexDirection="row" alignItems="center" columnGap="sm">
             <Svg source={ringSvg(f.percent)} alt="" width={16} height={16} />
-            <Box flexDirection="row" flexShrink={0}>
+            <Text size="footnote">{`${f.percent}% used`}</Text>
+            <Box flexGrow={1} />
+            <Button key="context-meter" plain onPress={() => update($, open, v => !v)}>
+              <Box flexDirection="row" alignItems="center" columnGap="sm" flexShrink={0}>
+                <Text size="footnote" tabular dimColor>
+                  {`${fmt(f.tokens)} / ${fmt(f.max)}`}
+                </Text>
+                <Svg source={chevron(isOpen)} alt={isOpen ? 'Hide legend' : 'Show legend'} width={12} height={12} />
+              </Box>
+            </Button>
+          </Box>
+          <Box flexDirection="row">
               {slices(groups, f.max).map(({ group, x, w }) =>
                 group ? (
                   /**
@@ -192,16 +204,6 @@ export const register: Register = on => {
                   <Svg source={sliceSvg(bar, x, w)} alt={`Context ${total}`} width={w} height={BAR_H} />
                 ),
               )}
-            </Box>
-            <Box flexGrow={1} />
-            <Button key="context-meter" plain onPress={() => update($, open, v => !v)}>
-              <Box flexDirection="row" alignItems="center" columnGap="sm" flexShrink={0}>
-                <Text size="footnote" tabular dimColor>
-                  {total}
-                </Text>
-                <Svg source={chevron(isOpen)} alt={isOpen ? 'Hide legend' : 'Show legend'} width={12} height={12} />
-              </Box>
-            </Button>
           </Box>
           {isOpen ? (
             <Box flexDirection="row" columnGap="sm">
@@ -215,6 +217,9 @@ export const register: Register = on => {
                 </Text>
               ))}
             </Box>
+          ) : null}
+          {isOpen && f.free !== undefined ? (
+            <Text size="caption" dimColor>{`${fmt(f.free)} left before auto-compact`}</Text>
           ) : null}
         </Box>
       )
