@@ -109,6 +109,15 @@ export function cells(groups: Group[], max: number, width = 30): { counts: numbe
   return { counts, rest }
 }
 
+/**
+ * Runs /compact as if typed. Not $.session.compact(): the desktop runs the engine as an
+ * SDK session, where that call is unavailable and compaction only runs as the command.
+ * A refusal is said in a toast.
+ */
+async function compactNow($: EngineInterface) {
+  await $.command.run({ command: 'compact' }).catch((err: Error) => $.ui.toast(`Not compacted: ${err.message}`))
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const result = await next(e)
@@ -198,7 +207,7 @@ export const register: Register = on => {
             </Box>
           </Box>
           {isOpen ? (
-            <Box flexDirection="row" columnGap="sm">
+            <Box flexDirection="row" alignItems="center" columnGap="sm">
               {groups.map(g => (
                 <Text size="caption">
                   <Text color={g.color}>●</Text>
@@ -208,6 +217,13 @@ export const register: Register = on => {
                   </Text>
                 </Text>
               ))}
+              <Box flexGrow={1} />
+              {/* Compaction cannot run mid-turn, and a Button has no disabled state: hidden while working. */}
+              {e.props.isWorking ? null : (
+                <Button key="context-meter-compact" variant="primary" onPress={() => compactNow($)}>
+                  Compact
+                </Button>
+              )}
             </Box>
           ) : null}
         </Box>

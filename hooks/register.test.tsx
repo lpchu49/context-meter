@@ -235,3 +235,38 @@ test('the chevron is one drawn shape, flipped when open, sitting right beside th
   expect(opened.source.replace(/<path[^>]*>/, '')).toBe(closed.source.replace(/<path[^>]*>/, ''))
   await ui.unmount()
 })
+
+const SAVED = {
+  value: { value: { tokens: 300000, max: 400000, percent: 75, free: 67000, groups: [{ label: 'Messages', tokens: 300000, color: '#4D8AE6' }] }, version: 1 },
+}
+
+test('compact: a primary button, only when expanded, that compacts on one press', async ($, on) => {
+  on('state.get', { key: 'fill' }, () => SAVED)
+  const calls: unknown[] = []
+  on('command.run', (_$, e) => {
+    calls.push(e.command)
+    return { text: 'compacted' }
+  })
+  on('ui.toast', () => ({ value: undefined }))
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Button', key: 'context-meter-compact' })).toBeFalsy()
+
+  await ui.press({ key: 'context-meter' })
+  const button = await ui.find({ type: 'Button', key: 'context-meter-compact' })
+  expect(button?.props.variant).toBe('primary')
+  expect(button?.props.plain).toBeUndefined()
+
+  await ui.press({ key: 'context-meter-compact' })
+  expect(calls).toEqual(['compact'])
+  await ui.unmount()
+})
+
+test('compact: no button while a turn runs', async ($, on) => {
+  on('state.get', { key: 'fill' }, () => SAVED)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop', props: { ...BAND.props, isWorking: true } })
+  await ui.press({ key: 'context-meter' })
+  expect(await ui.find({ type: 'Text', text: /● Messages/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Button', key: 'context-meter-compact' })).toBeFalsy()
+  await ui.unmount()
+})
