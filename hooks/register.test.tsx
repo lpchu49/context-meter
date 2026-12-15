@@ -240,7 +240,7 @@ const SAVED = {
   value: { value: { tokens: 300000, max: 400000, percent: 75, free: 67000, groups: [{ label: 'Messages', tokens: 300000, color: '#4D8AE6' }] }, version: 1 },
 }
 
-test('compact: only when expanded, and only after a confirm', async ($, on) => {
+test('compact: a primary button, only when expanded, that compacts on one press', async ($, on) => {
   on('state.get', { key: 'fill' }, () => SAVED)
   const calls: unknown[] = []
   on('session.compact', (_$, e) => {
@@ -253,20 +253,12 @@ test('compact: only when expanded, and only after a confirm', async ($, on) => {
   expect(await ui.find({ type: 'Button', key: 'context-meter-compact' })).toBeFalsy()
 
   await ui.press({ key: 'context-meter' })
-  expect(await ui.find({ type: 'Button', key: 'context-meter-compact' })).toBeTruthy()
-  expect(await ui.find({ type: 'Button', key: 'context-meter-compact-confirm' })).toBeFalsy()
+  const button = await ui.find({ type: 'Button', key: 'context-meter-compact' })
+  expect(button?.props.variant).toBe('primary')
+  expect(button?.props.plain).toBeUndefined()
 
   await ui.press({ key: 'context-meter-compact' })
-  expect(calls.length).toBe(0)
-  expect(await ui.find({ type: 'Button', key: 'context-meter-compact' })).toBeFalsy()
-  await ui.press({ key: 'context-meter-compact-cancel' })
-  expect(await ui.find({ type: 'Button', key: 'context-meter-compact-confirm' })).toBeFalsy()
-  expect(await ui.find({ type: 'Button', key: 'context-meter-compact' })).toBeTruthy()
-
-  await ui.press({ key: 'context-meter-compact' })
-  await ui.press({ key: 'context-meter-compact-confirm' })
   expect(calls.length).toBe(1)
-  expect(await ui.find({ type: 'Button', key: 'context-meter-compact-confirm' })).toBeFalsy()
   await ui.unmount()
 })
 
@@ -282,7 +274,6 @@ test('compact: a skipped compaction says why', async ($, on) => {
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'context-meter' })
   await ui.press({ key: 'context-meter-compact' })
-  await ui.press({ key: 'context-meter-compact-confirm' })
   expect(JSON.stringify(toasts)).toContain('blocked by a hook')
   await ui.unmount()
 })
