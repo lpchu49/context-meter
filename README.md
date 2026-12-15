@@ -10,7 +10,7 @@
 
 ## What it shows
 
-![Illustration of the context card: ring, bar with 197.8K / 400K (49%) at its end and the legend expanded](assets/illustration.svg)
+![Illustration of the context band: amber ring, 62% used and 119.9K left before auto-compact, 247.8K / 400K on the right, a full-width segmented bar and the legend expanded](assets/illustration.svg)
 
 *Illustration drawn with the mod's colors and sizes; in the app the text uses the app's own font and colors.*
 
