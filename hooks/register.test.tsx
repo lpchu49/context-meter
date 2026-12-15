@@ -235,3 +235,63 @@ test('the chevron is one drawn shape, flipped when open, sitting right beside th
   expect(opened.source.replace(/<path[^>]*>/, '')).toBe(closed.source.replace(/<path[^>]*>/, ''))
   await ui.unmount()
 })
+
+const SAVED = {
+  value: { value: { tokens: 300000, max: 400000, percent: 75, free: 67000, groups: [{ label: 'Messages', tokens: 300000, color: '#4D8AE6' }] }, version: 1 },
+}
+
+test('compact: only when expanded, and only after a confirm', async ($, on) => {
+  on('state.get', { key: 'fill' }, () => SAVED)
+  const calls: unknown[] = []
+  on('session.compact', (_$, e) => {
+    calls.push(e)
+    return { skip: 'test' }
+  })
+  on('ui.toast', () => ({ value: undefined }))
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Button', key: 'context-meter-compact' })).toBeFalsy()
+
+  await ui.press({ key: 'context-meter' })
+  expect(await ui.find({ type: 'Button', key: 'context-meter-compact' })).toBeTruthy()
+  expect(await ui.find({ type: 'Button', key: 'context-meter-compact-confirm' })).toBeFalsy()
+
+  await ui.press({ key: 'context-meter-compact' })
+  expect(calls.length).toBe(0)
+  expect(await ui.find({ type: 'Button', key: 'context-meter-compact' })).toBeFalsy()
+  await ui.press({ key: 'context-meter-compact-cancel' })
+  expect(await ui.find({ type: 'Button', key: 'context-meter-compact-confirm' })).toBeFalsy()
+  expect(await ui.find({ type: 'Button', key: 'context-meter-compact' })).toBeTruthy()
+
+  await ui.press({ key: 'context-meter-compact' })
+  await ui.press({ key: 'context-meter-compact-confirm' })
+  expect(calls.length).toBe(1)
+  expect(await ui.find({ type: 'Button', key: 'context-meter-compact-confirm' })).toBeFalsy()
+  await ui.unmount()
+})
+
+test('compact: a skipped compaction says why', async ($, on) => {
+  on('state.get', { key: 'fill' }, () => SAVED)
+  on('session.compact', () => ({ skip: 'blocked by a hook' }))
+  const toasts: unknown[] = []
+  on('ui.toast', (_$, e) => {
+    toasts.push(e)
+    return { value: undefined }
+  })
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'context-meter' })
+  await ui.press({ key: 'context-meter-compact' })
+  await ui.press({ key: 'context-meter-compact-confirm' })
+  expect(JSON.stringify(toasts)).toContain('blocked by a hook')
+  await ui.unmount()
+})
+
+test('compact: no button while a turn runs', async ($, on) => {
+  on('state.get', { key: 'fill' }, () => SAVED)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop', props: { ...BAND.props, isWorking: true } })
+  await ui.press({ key: 'context-meter' })
+  expect(await ui.find({ type: 'Text', text: /● Messages/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Button', key: 'context-meter-compact' })).toBeFalsy()
+  await ui.unmount()
+})

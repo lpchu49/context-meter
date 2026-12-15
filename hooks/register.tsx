@@ -5,6 +5,7 @@ import type { Fill, Group } from '../types'
 
 const fill = atom({ plugin: 'context-meter', key: 'fill' } as const, null)
 const open = atom({ plugin: 'context-meter', key: 'open' } as const, false)
+const confirming = atom({ plugin: 'context-meter', key: 'confirming' } as const, false)
 
 /** The /context card's segments, in its order and colors; unknown used rows count as Other. */
 const SEGMENTS = [
@@ -109,6 +110,13 @@ export function cells(groups: Group[], max: number, width = 30): { counts: numbe
   return { counts, rest }
 }
 
+/** Compacts as /compact does; a hook's veto, or a turn that started meanwhile, is said in a toast. */
+async function compactNow($: EngineInterface) {
+  await update($, confirming, () => false)
+  const result = await $.session.compact().catch((err: Error) => ({ skip: err.message }))
+  if ('skip' in result) $.ui.toast(`Not compacted: ${result.skip}`)
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const result = await next(e)
@@ -138,6 +146,7 @@ export const register: Register = on => {
     if (e.surface !== 'terminal') {
       const { Box, Text, Svg, Button } = $.ui.resolve(e)
       const isOpen = await read($, open)
+      const isConfirming = await read($, confirming)
       return (
         <Box flexDirection="column" rowGap="sm" width="100%">
           <Box flexDirection="row" alignItems="center" columnGap="sm">
@@ -154,7 +163,10 @@ export const register: Register = on => {
                 {`${fmt(f.tokens)} / ${fmt(f.max)}`}
               </Text>
               {/* A card Button: the padding gives its hover highlight room around the chevron. */}
-              <Button key="context-meter" plain label={isOpen ? 'Hide legend' : 'Show legend'} onPress={() => update($, open, v => !v)}>
+              <Button key="context-meter" plain label={isOpen ? 'Hide legend' : 'Show legend'} onPress={async () => {
+                  await update($, confirming, () => false)
+                  await update($, open, v => !v)
+                }}>
                 <Box padding="xs">
                   <Svg source={chevron(isOpen)} alt="" width={12} height={12} />
                 </Box>
@@ -198,7 +210,7 @@ export const register: Register = on => {
             </Box>
           </Box>
           {isOpen ? (
-            <Box flexDirection="row" columnGap="sm">
+            <Box flexDirection="row" alignItems="center" columnGap="sm">
               {groups.map(g => (
                 <Text size="caption">
                   <Text color={g.color}>●</Text>
@@ -208,6 +220,25 @@ export const register: Register = on => {
                   </Text>
                 </Text>
               ))}
+              <Box flexGrow={1} />
+              {/* Compaction cannot run mid-turn and cannot be undone: hidden while working, two presses otherwise. */}
+              {e.props.isWorking ? null : isConfirming ? (
+                <Box flexDirection="row" alignItems="center" columnGap="sm">
+                  <Text size="caption" dimColor>
+                    Summarize the conversation?
+                  </Text>
+                  <Button key="context-meter-compact-cancel" plain onPress={() => update($, confirming, () => false)}>
+                    <Text size="caption">Cancel</Text>
+                  </Button>
+                  <Button key="context-meter-compact-confirm" variant="primary" onPress={() => compactNow($)}>
+                    Compact
+                  </Button>
+                </Box>
+              ) : (
+                <Button key="context-meter-compact" plain onPress={() => update($, confirming, () => true)}>
+                  <Text size="caption">Compact</Text>
+                </Button>
+              )}
             </Box>
           ) : null}
         </Box>
